@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NairaFlow Pro — Personal Finance Suite</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="app-container">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-icon" id="brandCurrencyIcon">₦</div>
+        <div>
+          <h1>NairaFlow</h1>
+          <span>Personal Finance Suite</span>
+        </div>
+      </div>
+
+      <nav class="nav-menu" aria-label="Main Navigation">
+        <button class="nav-item active" data-section="dashboard"><span class="nav-dot"></span> Dashboard</button>
+        <button class="nav-item" data-section="transactions"><span class="nav-dot"></span> Transactions</button>
+        <button class="nav-item" data-section="recurring"><span class="nav-dot"></span> Recurring &amp; Bills</button>
+        <button class="nav-item" data-section="calendar"><span class="nav-dot"></span> Calendar</button>
+        <button class="nav-item" data-section="goals"><span class="nav-dot"></span> Savings Goals</button>
+        <button class="nav-item" data-section="debts"><span class="nav-dot"></span> Debts</button>
+        <button class="nav-item" data-section="budget"><span class="nav-dot"></span> Budgets</button>
+        <button class="nav-item" data-section="reports"><span class="nav-dot"></span> Analytics</button>
+        <button class="nav-item" data-section="settings"><span class="nav-dot"></span> Settings</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="btn btn-primary btn-full" id="btnAddQuick">+ Add Transaction</button>
+        <button class="btn btn-secondary btn-full" id="btnExportCsvSidebar">Export CSV</button>
+      </div>
+    </aside>
+
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <!-- Main Workspace -->
+    <main class="main-content">
+      <header class="top-header">
+        <div class="header-left">
+          <button class="menu-toggle" id="menuToggle" aria-label="Toggle Menu">&#9776;</button>
+          <div>
+            <h2 id="pageTitle">Dashboard</h2>
+            <p class="subtitle" id="currentDateLabel"></p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-secondary btn-sm" id="btnRemindersToggle">Reminders <span class="badge" id="reminderBadge">0</span></button>
+          <button class="btn btn-primary" id="btnOpenModal">+ New Transaction</button>
+        </div>
+      </header>
+
+      <div id="remindersPanel" class="card reminders-panel" style="display: none;"></div>
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+      <!-- 1. DASHBOARD -->
+      <section id="section-dashboard" class="page-section active">
+        <div class="summary-grid kpi-grid">
+          <div class="card summary-card">
+            <span class="card-label">Net Worth</span>
+            <h3 class="card-value" id="dashNetWorth">₦0.00</h3>
+            <span class="card-meta" id="dashNetWorthMeta">Balance + Goals - Debt Owed</span>
+          </div>
+          <div class="card summary-card">
+            <span class="card-label">Cash Balance</span>
+            <h3 class="card-value" id="dashBalance">₦0.00</h3>
+            <span class="card-meta" id="dashBalanceMeta">Income minus Expenses</span>
+          </div>
+          <div class="card summary-card">
+            <span class="card-label">Savings Rate</span>
+            <h3 class="card-value text-income" id="dashSavingsRate">0.0%</h3>
+            <span class="card-meta" id="dashComparisonMeta">vs last month</span>
+          </div>
+          <div class="card summary-card">
+            <span class="card-label">Total Income</span>
+            <h3 class="card-value text-income" id="dashIncome">₦0.00</h3>
+            <span class="card-meta" id="dashIncomeCount">0 entries</span>
+          </div>
+          <div class="card summary-card">
+            <span class="card-label">Total Expenses</span>
+            <h3 class="card-value text-expense" id="dashExpenses">₦0.00</h3>
+            <span class="card-meta" id="dashExpenseCount">0 entries</span>
+          </div>
+        </div>
+
+        <div class="dashboard-grid">
+          <div class="card">
+            <div class="card-header">
+              <h3>Recent Transactions</h3>
+              <button class="btn-link" data-goto="transactions">View All &rarr;</button>
+            </div>
+            <div class="recent-list" id="recentTransactions"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Monthly Comparison</h3>
+            </div>
+            <div class="chart-container chart-sm">
+              <canvas id="dashComparisonChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="dashboard-grid">
+          <div class="card">
+            <div class="card-header">
+              <h3>Budget Snapshot</h3>
+              <button class="btn-link" data-goto="budget">Manage &rarr;</button>
+            </div>
+            <div id="dashBudgetSnapshot"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3>Upcoming Bills &amp; Reminders</h3>
+              <button class="btn-link" data-goto="calendar">Calendar &rarr;</button>
+            </div>
+            <div id="dashUpcomingList" class="recent-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. TRANSACTIONS -->
+      <section id="section-transactions" class="page-section">
+        <div class="card filter-card">
+          <div class="filter-grid">
+            <div class="form-group">
+              <label for="searchInput">Search</label>
+              <input type="text" id="searchInput" placeholder="Description, category, or notes..." />
+            </div>
+            <div class="form-group">
+              <label for="filterType">Type</label>
+              <select id="filterType">
+                <option value="all">All Types</option>
+                <option value="income">Income</option>
+                <option value="expense">Expense</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="filterCategory">Category</label>
+              <select id="filterCategory"><option value="all">All Categories</option></select>
+            </div>
+            <div class="form-group">
+              <label for="filterDate">Month</label>
+              <input type="month" id="filterDate" />
+            </div>
+            <div class="form-group filter-reset-wrap">
+              <button class="btn btn-secondary" id="btnResetFilters">Reset</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Transaction History <span class="badge" id="txCountBadge">0</span></h3>
+            <div class="header-mini-actions">
+              <button class="btn btn-secondary btn-sm" id="btnExportTxCsv">Export CSV</button>
+              <button class="btn btn-ghost btn-sm" id="btnLoadSamples">Load Samples</button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Description &amp; Note</th>
+                  <th>Category</th>
+                  <th>Type</th>
+                  <th class="text-right">Amount</th>
+                  <th class="text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="transactionTableBody"></tbody>
+            </table>
+          </div>
+          <div id="emptyTransactions" class="empty-state" style="display: none;">
+            <p>No transactions match your current filters.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. RECURRING & BILLS -->
+      <section id="section-recurring" class="page-section">
+        <div class="card">
+          <div class="card-header">
+            <h3>Add Recurring Income or Expense</h3>
+            <button class="btn btn-secondary btn-sm" id="btnProcessDue">Run Due Now</button>
+          </div>
+          <form id="recurringForm" class="inline-form-grid" novalidate>
+            <div class="form-group">
+              <label for="recTitle">Title</label>
+              <input type="text" id="recTitle" placeholder="e.g. House Rent, Salary" required />
+            </div>
+            <div class="form-group">
+              <label for="recType">Type</label>
+              <select id="recType">
+                <option value="expense">Expense</option>
+                <option value="income">Income</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="recAmount">Amount</label>
+              <input type="number" id="recAmount" min="0.01" step="0.01" required />
+            </div>
+            <div class="form-group">
+              <label for="recCategory">Category</label>
+              <select id="recCategory"></select>
+            </div>
+            <div class="form-group">
+              <label for="recFrequency">Frequency</label>
+              <select id="recFrequency">
+                <option value="weekly">Weekly</option>
+                <option value="monthly" selected>Monthly</option>
+                <option value="yearly">Yearly</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="recNextDate">Next Due Date</label>
+              <input type="date" id="recNextDate" required />
+            </div>
+            <div class="form-group align-end">
+              <button type="submit" class="btn btn-primary btn-full">Save Rule</button>
+            </div>
+          </form>
+          <p class="form-error" id="recError"></p>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3>Active Recurring Schedules</h3></div>
+          <div id="recurringList" class="budget-list"></div>
+        </div>
+      </section>
+
+      <!-- 4. FINANCIAL CALENDAR -->
+      <section id="section-calendar" class="page-section">
+        <div class="card">
+          <div class="card-header">
+            <h3 id="calendarMonthTitle">Calendar</h3>
+            <div class="header-mini-actions">
+              <button class="btn btn-secondary btn-sm" id="btnPrevMonth">&larr; Prev</button>
+              <button class="btn btn-secondary btn-sm" id="btnNextMonth">Next &rarr;</button>
+            </div>
+          </div>
+          <div class="calendar-weekdays">
+            <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+          </div>
+          <div id="calendarGrid" class="calendar-grid"></div>
+        </div>
+      </section>
+
+      <!-- 5. SAVINGS GOALS -->
+      <section id="section-goals" class="page-section">
+        <div class="card">
+          <div class="card-header"><h3>Create Savings Goal</h3></div>
+          <form id="goalForm" class="inline-form-grid-4" novalidate>
+            <div class="form-group">
+              <label for="goalName">Goal Name</label>
+              <input type="text" id="goalName" placeholder="e.g. Emergency Fund" required />
+            </div>
+            <div class="form-group">
+              <label for="goalTarget">Target Amount</label>
+              <input type="number" id="goalTarget" min="1" step="0.01" required />
+            </div>
+            <div class="form-group">
+              <label for="goalSaved">Initial Saved</label>
+              <input type="number" id="goalSaved" min="0" step="0.01" value="0" />
+            </div>
+            <div class="form-group align-end">
+              <button type="submit" class="btn btn-primary btn-full">Add Goal</button>
+            </div>
+          </form>
+          <p class="form-error" id="goalError"></p>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3>Goals &amp; Contributions</h3></div>
+          <div id="goalsList" class="budget-list"></div>
+        </div>
+      </section>
+
+      <!-- 6. DEBTS -->
+      <section id="section-debts" class="page-section">
+        <div class="summary-grid" style="grid-template-columns: repeat(2, 1fr);">
+          <div class="card summary-card">
+            <span class="card-label">Money You Owe (Borrowed)</span>
+            <h3 class="card-value text-expense" id="debtOwedTotal">₦0.00</h3>
+          </div>
+          <div class="card summary-card">
+            <span class="card-label">Money Owed to You (Lent)</span>
+            <h3 class="card-value text-income" id="debtReceivableTotal">₦0.00</h3>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3>Log Debt Entry</h3></div>
+          <form id="debtForm" class="inline-form-grid" novalidate>
+            <div class="form-group">
+              <label for="debtPerson">Person / Institution</label>
+              <input type="text" id="debtPerson" placeholder="e.g. Chinedu / Bank" required />
+            </div>
+            <div class="form-group">
+              <label for="debtDirection">Type</label>
+              <select id="debtDirection">
+                <option value="owed">I Owe (Borrowed)</option>
+                <option value="receivable">Owed to Me (Lent)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="debtAmount">Total Amount</label>
+              <input type="number" id="debtAmount" min="0.01" step="0.01" required />
+            </div>
+            <div class="form-group">
+              <label for="debtDue">Due Date</label>
+              <input type="date" id="debtDue" required />
+            </div>
+            <div class="form-group">
+              <label for="debtNote">Note</label>
+              <input type="text" id="debtNote" placeholder="Optional note" />
+            </div>
+            <div class="form-group align-end">
+              <button type="submit" class="btn btn-primary btn-full">Add Debt</button>
+            </div>
+          </form>
+          <p class="form-error" id="debtError"></p>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3>Active Debts</h3></div>
+          <div id="debtsList" class="budget-list"></div>
+        </div>
+      </section>
+
+      <!-- 7. BUDGETS -->
+      <section id="section-budget" class="page-section">
+        <div class="card">
+          <div class="card-header">
+            <h3>Set Monthly Spending Limits</h3>
+            <span class="card-meta" id="budgetMonthLabel"></span>
+          </div>
+          <form id="budgetForm" class="budget-form">
+            <div class="form-group">
+              <label for="budgetCategory">Category</label>
+              <select id="budgetCategory" required></select>
+            </div>
+            <div class="form-group">
+              <label for="budgetLimit">Monthly Limit</label>
+              <input type="number" id="budgetLimit" min="1" step="0.01" required />
+            </div>
+            <button type="submit" class="btn btn-primary">Save Limit</button>
+          </form>
+          <p class="form-error" id="budgetError"></p>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3>Budget Progress</h3></div>
+          <div id="budgetList" class="budget-list"></div>
+        </div>
+      </section>
+
+      <!-- 8. ANALYTICS & REPORTS -->
+      <section id="section-reports" class="page-section">
+        <div class="card">
+          <div class="card-header">
+            <h3>Reports Export</h3>
+            <button class="btn btn-secondary btn-sm" id="btnExportReportCsv">Export Analytics CSV</button>
+          </div>
+          <div id="analyticsSummaryText" class="card-meta"></div>
+        </div>
+
+        <div class="reports-grid">
+          <div class="card">
+            <div class="card-header"><h3>Spending by Category</h3></div>
+            <div class="chart-container"><canvas id="categoryChart"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><h3>Income vs Expenses</h3></div>
+            <div class="chart-container"><canvas id="incomeExpenseChart"></canvas></div>
+          </div>
+          <div class="card card-span-2">
+            <div class="card-header"><h3>Monthly Cash Flow &amp; Savings Trend</h3></div>
+            <div class="chart-container"><canvas id="monthlyTrendChart"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 9. SETTINGS -->
+      <section id="section-settings" class="page-section">
+        <div class="dashboard-grid">
+          <div class="card">
+            <div class="card-header"><h3>Preferences &amp; Currency</h3></div>
+            <form id="settingsForm">
+              <div class="form-group">
+                <label for="settingCurrency">Display Currency</label>
+                <select id="settingCurrency">
+                  <option value="NGN|₦">Nigerian Naira (₦ NGN)</option>
+                  <option value="USD|$">US Dollar ($ USD)</option>
+                  <option value="GBP|£">British Pound (£ GBP)</option>
+                  <option value="EUR|€">Euro (€ EUR)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="settingReminderDays">Reminder Lead Time (days)</label>
+                <input type="number" id="settingReminderDays" min="1" max="30" value="5" />
+              </div>
+              <div class="form-group checkbox-row">
+                <input type="checkbox" id="settingAutoRecurring" checked />
+                <label for="settingAutoRecurring">Auto-post due recurring transactions on load</label>
+              </div>
+              <button type="submit" class="btn btn-primary">Save Preferences</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h3>Custom Categories</h3></div>
+            <form id="customCategoryForm" class="inline-form-grid-2">
+              <div class="form-group">
+                <label for="customCatName">Category Name</label>
+                <input type="text" id="customCatName" placeholder="e.g. Data & Airtime" required />
+              </div>
+              <div class="form-group">
+                <label for="customCatType">Applies To</label>
+                <select id="customCatType">
+                  <option value="expense">Expense</option>
+                  <option value="income">Income</option>
+                </select>
+              </div>
+              <button type="submit" class="btn btn-secondary">Add Category</button>
+            </form>
+            <div id="customCategoriesList" class="tag-list"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3>Backup, Restore &amp; Data Management</h3></div>
+          <div class="backup-actions">
+            <button class="btn btn-secondary" id="btnBackupJson">Download JSON Backup</button>
+            <label class="btn btn-secondary" for="restoreJsonInput">Restore JSON Backup</label>
+            <input type="file" id="restoreJsonInput" accept="application/json" style="display: none;" />
+            <button class="btn btn-ghost" id="btnClearAll">Reset / Clear All Data</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Transaction Modal -->
+  <div class="modal-backdrop" id="transactionModal">
+    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-header">
+        <h3 id="modalTitle">Add Transaction</h3>
+        <button class="modal-close" id="btnCloseModal" aria-label="Close">&times;</button>
+      </div>
+      <form id="transactionForm" novalidate>
+        <input type="hidden" id="txId" />
+        <div class="form-group">
+          <label>Transaction Type</label>
+          <div class="type-toggle">
+            <input type="radio" id="typeExpense" name="txType" value="expense" checked />
+            <label for="typeExpense" class="toggle-btn toggle-expense">Expense</label>
+            <input type="radio" id="typeIncome" name="txType" value="income" />
+            <label for="typeIncome" class="toggle-btn toggle-income">Income</label>
+          </div>
+        </div>
+        <div class="two-col">
+          <div class="form-group">
+            <label for="txAmount">Amount</label>
+            <input type="number" id="txAmount" min="0.01" step="0.01" required />
+          </div>
+          <div class="form-group">
+            <label for="txDate">Date</label>
+            <input type="date" id="txDate" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="txDescription">Description</label>
+          <input type="text" id="txDescription" maxlength="80" required />
+        </div>
+        <div class="form-group">
+          <label for="txCategory">Category</label>
+          <select id="txCategory" required></select>
+        </div>
+        <div class="form-group">
+          <label for="txNote">Notes (Optional)</label>
+          <input type="text" id="txNote" maxlength="160" placeholder="Receipt ref, merchant, context..." />
+        </div>
+        <p class="form-error" id="txError"></p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" id="btnCancelModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Transaction</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
