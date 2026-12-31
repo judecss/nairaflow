@@ -60,16 +60,50 @@ let toastTimer = null;
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
+
     if (!raw) {
-      const initial = createSampleState();
+      const initial = {
+        settings: {
+          currencyCode: "NGN",
+          currencySymbol: "₦",
+          reminderDays: 5,
+          autoRecurring: true
+        },
+        customCategories: { expense: [], income: [] },
+        transactions: [],
+        budgets: {},
+        recurring: [],
+        goals: [],
+        debts: []
+      };
+
       localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
       return initial;
     }
+
     const parsed = JSON.parse(raw);
-    return { ...createSampleState(), ...parsed, settings: { ...createSampleState().settings, ...(parsed.settings || {}) } };
+
+    return {
+      settings: { currencyCode: "NGN", currencySymbol: "₦", reminderDays: 5, autoRecurring: true, ...(parsed.settings || {}) },
+      customCategories: parsed.customCategories || { expense: [], income: [] },
+      transactions: parsed.transactions || [],
+      budgets: parsed.budgets || {},
+      recurring: parsed.recurring || [],
+      goals: parsed.goals || [],
+      debts: parsed.debts || []
+    };
+
   } catch (err) {
     console.error("Failed to load state:", err);
-    return createSampleState();
+    return {
+      settings: { currencyCode: "NGN", currencySymbol: "₦", reminderDays: 5, autoRecurring: true },
+      customCategories: { expense: [], income: [] },
+      transactions: [],
+      budgets: {},
+      recurring: [],
+      goals: [],
+      debts: []
+    };
   }
 }
 
